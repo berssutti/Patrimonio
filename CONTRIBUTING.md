@@ -96,7 +96,7 @@ dpkg-deb -f "src-tauri/target/release/bundle/deb/Patrimonio_${version}_amd64.deb
 
 O resultado inclui `src-tauri/target/release/patrimonio` e o instalador em `src-tauri/target/release/bundle/deb/`. O build local não assina o pacote automaticamente.
 
-Para testar instalação limpa, migração e reabertura em Docker, coloque também `Patrimonio_0.6.0_amd64.deb` de uma fonte confiável na mesma pasta. Execute `bash tests/linux/homologar.sh`. O script usa o candidato da versão de `package.json` e uma imagem Ubuntu descartável. A construção da imagem requer rede; o teste dos pacotes roda sem rede. Os caminhos podem ser trocados pelas variáveis `PATRIMONIO_CANDIDATO_DEB` e `PATRIMONIO_ANTERIOR_DEB`.
+Para testar instalação limpa, migração e reabertura em Docker, execute `bash tests/linux/homologar.sh`. O script usa o candidato da versão de `package.json`, o instalador histórico versionado em `tests/linux/fixtures/Patrimonio_0.6.0_amd64.deb` (com `SHA256SUMS` conferido) e uma imagem Ubuntu descartável. A construção da imagem requer rede; o teste dos pacotes roda sem rede. Os caminhos podem ser trocados pelas variáveis `PATRIMONIO_CANDIDATO_DEB` e `PATRIMONIO_ANTERIOR_DEB`.
 
 ## CI/CD no GitHub Actions
 
@@ -123,10 +123,15 @@ O processo de release tem dois workflows:
   `workflow_dispatch` apontando para a tag, após o Release Please criá-la). Ele exige que o
   commit da tag pertença ao histórico da `main`, usa esse SHA nos checkouts seguintes, chama
   a CI completa na tag, homologa o mesmo pacote em Docker, assina o `.deb`, gera
-  `latest.json` e `SHA256SUMS`, anexa os artefatos ao rascunho, baixa e confere os arquivos
-  publicados no rascunho e só então publica a release. As publicações são serializadas e uma
-  versão que não seja posterior às releases já publicadas é recusada. A publicação depende
-  da aprovação do ambiente `production`.
+  `latest.json` e `SHA256SUMS`, anexa os artefatos ao rascunho, baixa os arquivos do
+  rascunho e os compara byte a byte com os gerados localmente antes de publicar. O
+  workflow exige o rascunho criado pelo Release Please: falhas de consulta à API
+  interrompem a publicação, e a ausência do rascunho em execuções manuais deve ser
+  recuperada criando o rascunho explicitamente (ver passo 6). Ao receber um push de tag
+  feito manualmente, o workflow cria o rascunho. As publicações são serializadas, a
+  lista de versões publicadas é percorrida com paginação e uma versão que não seja
+  posterior às releases já publicadas é recusada. A publicação depende da aprovação do
+  ambiente `production`.
 
 O `.release-please-manifest.json` registra a versão inicial de referência (`0.12.1`) e o
 `bootstrap-sha` limita o histórico a partir da ativação da automação; o primeiro PR de
@@ -142,13 +147,10 @@ Antes da primeira publicação:
 3. Em **Settings → Rules → Rulesets**, proteja `main` exigindo `gateway` e `linux`.
    Restrinja criação, alteração e exclusão das tags `v*` aos mantenedores, permitindo que
    o **GitHub Actions** crie tags (o Release Please precisa dessa permissão).
-4. Disponibilize o instalador histórico `Patrimonio_0.6.0_amd64.deb` para a homologação.
-   O workflow baixa o asset da release `base-0.6.0` com o `GITHUB_TOKEN` autenticado
-   (funciona também em repositório privado). Se preferir outra fonte, defina a variável
-   `PATRIMONIO_BASE_DEB_URL` com uma URL HTTPS direta. Crie a release `base-0.6.0` com o
-   arquivo ou defina a variável no repositório. O SHA-256 esperado
-   (`e4c3434c1cd83dbd3667b624621e578ef9c4669d644d518249b40e84497ac3dc`) é conferido antes de
-   executar o Docker.
+4. O instalador histórico `Patrimonio_0.6.0_amd64.deb` é versionado em
+   `tests/linux/fixtures/`, com `SHA256SUMS` correspondente
+   (`e4c3434c1cd83dbd3667b624621e578ef9c4669d644d518249b40e84497ac3dc`). Nenhuma
+   release ou tag auxiliar é necessária para a homologação.
 5. Em **Settings → Actions → General**, habilite **Allow GitHub Actions to create and
    approve pull requests** para o Release Please abrir o PR de versão.
 
@@ -176,9 +178,13 @@ de workflows nesse PR, aprove os checks para que `gateway` e `linux` sejam execu
 6. Em caso de falha transitória antes da publicação, reexecute os jobs falhos na mesma
    execução da tag (o rascunho pode receber os anexos novamente). Para retomar um
    rascunho manualmente, execute:
-   `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z`. O workflow falha se a
-   release já estiver publicada e nunca sobrescreve uma versão pública; para corrigir
-   algo já publicado, publique uma nova versão.
+   `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z`. Nesse fluxo o rascunho
+   precisa existir (ele é criado pelo Release Please no fluxo normal); se ele não
+   existir, crie-o explicitamente com
+   `gh release create vX.Y.Z --draft --verify-tag --title "Patrimônio vX.Y.Z" --generate-notes`
+   e reexecute o workflow. Falhas de consulta à API são interrompidas sem criar releases.
+   O workflow falha se a release já estiver publicada e nunca sobrescreve uma versão
+   pública; para corrigir algo já publicado, publique uma nova versão.
 
 Para ensaiar o pipeline completo sem usar a chave de produção e sem publicar nada, dispare
 a partir da branch atual (a tag informada precisa coincidir com a versão do commit; o modo

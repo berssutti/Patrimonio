@@ -14,6 +14,7 @@ src-tauri/gen/
 *.p12
 *.pfx
 *.deb
+!tests/linux/fixtures/Patrimonio_0.6.0_amd64.deb
 *.minisig
 *.log
 coverage/

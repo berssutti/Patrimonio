@@ -113,34 +113,9 @@ jobs:
         with:
           name: patrimonio-linux
           path: artefatos/candidato
-      - name: Obter instalador 0.6.0 verificado
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          BASE_URL: ${{ vars.PATRIMONIO_BASE_DEB_URL }}
-          REPOSITORIO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          mkdir -p artefatos/anterior
-          arquivo=artefatos/anterior/Patrimonio_0.6.0_amd64.deb
-          if [ -n "${BASE_URL:-}" ]; then
-            curl --fail --silent --show-error --location --retry 3 \
-              --proto '=https' --proto-redir '=https' --tlsv1.2 \
-              --output "$arquivo" "$BASE_URL"
-          else
-            if ! gh release download base-0.6.0 --repo "$REPOSITORIO" \
-              --pattern Patrimonio_0.6.0_amd64.deb --dir artefatos/anterior --clobber; then
-              echo "::error::Publique Patrimonio_0.6.0_amd64.deb na release base-0.6.0 ou defina a variável PATRIMONIO_BASE_DEB_URL."
-              exit 1
-            fi
-          fi
-          echo "e4c3434c1cd83dbd3667b624621e578ef9c4669d644d518249b40e84497ac3dc  $arquivo" | sha256sum --check --status -
-          echo "Pacote 0.6.0 conferido."
       - name: Homologar instalação, migração e reabertura
         env:
           PATRIMONIO_CANDIDATO_DEB: ${{ github.workspace }}/artefatos/candidato/Patrimonio_${{ needs.preparar.outputs.versao }}_amd64.deb
-          PATRIMONIO_ANTERIOR_DEB: ${{ github.workspace }}/artefatos/anterior/Patrimonio_0.6.0_amd64.deb
         run: bash tests/linux/homologar.sh
 
   publicar:
@@ -179,15 +154,40 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.preparar.outputs.tag }}
+          EVENTO: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if estado=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
-            if [ "$estado" != "true" ]; then
-              echo "::error::A release ${TAG} já está publicada; versões publicadas não são sobrescritas."
+          erro=$(mktemp "${RUNNER_TEMP:-/tmp}/gh-release.XXXXXXXX")
+          trap 'rm -f "$erro"' EXIT
+          estado=""
+          tentativa=1
+          while :; do
+            if resultado=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>"$erro"); then
+              estado="$resultado"
+              break
+            fi
+            if grep -qi 'not found' "$erro"; then
+              estado="ausente"
+              break
+            fi
+            if [ "$tentativa" -ge 3 ]; then
+              cat "$erro" >&2
+              echo "::error::Falha recorrente ao consultar a release ${TAG}; publicação interrompida. Verifique permissões, autenticação e disponibilidade da API do GitHub."
               exit 1
             fi
-          else
-            gh release create "$TAG" --draft --verify-tag --title "Patrimônio $TAG" --generate-notes
+            tentativa=$((tentativa + 1))
+            sleep 5
+          done
+          if [ "$estado" = "ausente" ]; then
+            if [ "$EVENTO" = "push" ]; then
+              gh release create "$TAG" --draft --verify-tag --title "Patrimônio $TAG" --generate-notes
+            else
+              echo "::error::O rascunho ${TAG} criado pelo Release Please não existe. Para recuperação manual, crie-o com 'gh release create ${TAG} --draft --verify-tag --title \"Patrimônio ${TAG}\" --generate-notes' e reexecute este workflow na tag."
+              exit 1
+            fi
+          elif [ "$estado" != "true" ]; then
+            echo "::error::A release ${TAG} já está publicada; versões publicadas não são sobrescritas."
+            exit 1
           fi
       - name: Impedir regressão de versão
         env:
@@ -197,7 +197,9 @@ jobs:
           REPOSITORIO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          publicadas=$(gh release list --repo "$REPOSITORIO" --exclude-drafts --limit 100 --json tagName --jq '.[].tagName')
+          # Paginação explícita: confere todas as releases publicadas, sem limite de página.
+          publicadas=$(gh api --paginate "repos/${REPOSITORIO}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name')
           python3 -c '
           import re, sys
           alvo = tuple(map(int, re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", sys.argv[1]).groups()))
@@ -301,6 +303,13 @@ jobs:
             --pattern "Patrimonio_${VERSAO}_amd64.deb" \
             --pattern "Patrimonio_${VERSAO}_amd64.deb.minisig" \
             --pattern latest.json --pattern SHA256SUMS --clobber
+          for arquivo in "Patrimonio_${VERSAO}_amd64.deb" \
+            "Patrimonio_${VERSAO}_amd64.deb.minisig" latest.json SHA256SUMS; do
+            cmp "pacote/$arquivo" "$verificado/$arquivo" || {
+              echo "::error::O arquivo $arquivo baixado do rascunho difere do gerado localmente."
+              exit 1
+            }
+          done
           (cd "$verificado" && sha256sum -c SHA256SUMS)
           pubkey=$(jq -er '.plugins.updater.pubkey' src-tauri/tauri.conf.json)
           python3 scripts/sign-release.py --verify "$verificado/Patrimonio_${VERSAO}_amd64.deb" \
