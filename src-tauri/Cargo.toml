@@ -1,6 +1,7 @@
 [package]
 name = "patrimonio"
 version = "0.12.1"
+license = "AGPL-3.0-only"
 edition = "2021"
 
 [build-dependencies]
