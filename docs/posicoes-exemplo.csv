@@ -1,0 +1,3 @@
+name;accountId;memberId;symbol;custodian;assetClass;currency;quantity;price;averageCost;amount;date
+Fundo exemplo;Corretora;Ana;EXEMPLO;Corretora;ETF;USD;0,5;200;190;;2023-01-01
+Título exemplo;Corretora;Ana;TITULO;Corretora;Renda fixa;BRL;;;;1000,00;2023-01-01

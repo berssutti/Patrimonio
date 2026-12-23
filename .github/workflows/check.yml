@@ -1,0 +1,68 @@
+name: Verificar Patrimônio
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gateway:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: services/open-finance-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/open-finance-gateway/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m pytest tests -q
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: python3 -m py_compile scripts/sign-release.py
+      - run: npm run tauri -- build --ci --bundles deb
+      # Fase 8C (8.5): assina o .deb com minisign quando o secret de
+      # produção está configurado (branch protegida). Sem o secret (PRs,
+      # forks, build local), apenas avisa — o build nunca quebra por isso.
+      # A chave privada fica só em $RUNNER_TEMP (0600) durante o job; ver
+      # CONTRIBUTING.md.
+      - name: Assinar o pacote .deb (minisign, opcional)
+        id: sign
+        env:
+          UPDATER_KEY: ${{ secrets.PATRIMONIO_UPDATER_PRIVATE_KEY_PEM }}
+        run: |
+          deb_file=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
+          if [ -z "$UPDATER_KEY" ]; then
+            echo "::warning::Secret PATRIMONIO_UPDATER_PRIVATE_KEY_PEM ausente; artefato sem assinatura minisig."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          key_file="$RUNNER_TEMP/updater-private.pem"
+          printf '%s' "$UPDATER_KEY" > "$key_file"
+          chmod 600 "$key_file"
+          trap 'rm -f "$key_file"' EXIT
+          python3 scripts/sign-release.py --private-key-pem "$key_file" "$deb_file"
+          python3 scripts/sign-release.py --private-key-pem "$key_file" --print-public-key > "$RUNNER_TEMP/updater.pub"
+          python3 scripts/sign-release.py --verify "$deb_file" --public-key-file "$RUNNER_TEMP/updater.pub"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: patrimonio-linux
+          path: src-tauri/target/release/bundle/deb/*.deb
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: patrimonio-linux-assinatura
+          path: src-tauri/target/release/bundle/deb/*.deb.minisig

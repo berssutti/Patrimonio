@@ -1,0 +1,56 @@
+.space-manager-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.space-manager-item {
+  border: 1px solid var(--border, #ddd);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem;
+}
+
+.space-manager-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.space-manager-item-head strong {
+  margin-right: auto;
+}
+
+.space-manager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.space-manager-form {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border, #ddd);
+}
+
+.space-manager-section {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border, #ddd);
+}
+
+.space-manager-section form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.space-manager-meta {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}

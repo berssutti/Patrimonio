@@ -1,0 +1,223 @@
+/* Planejamento avançado — tokens de style.css, sem cores fixas */
+
+.planning-head {
+  margin-bottom: 0;
+}
+
+.planning-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.planning-tab-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--ease-standard),
+    background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.planning-tab-button:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.planning-tab-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+.planning-tab-button--active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.planning-tab-button--active:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
+.planning-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.planning-group {
+  border: 0;
+  margin: 16px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.planning-group:first-of-type {
+  margin-top: 0;
+}
+
+.planning-group > legend {
+  padding: 0;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.planning-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 14px;
+  margin-top: 10px;
+}
+
+.planning-field {
+  min-width: 0;
+}
+
+.planning-field .field {
+  margin-bottom: 4px;
+}
+
+.planning-hint {
+  margin: 0 0 10px;
+}
+
+.planning-submit-row {
+  margin-top: 16px;
+}
+
+.planning-cards {
+  animation: pageIn var(--motion-enter) var(--ease-out) both;
+}
+
+.planning-metric .metric-label svg {
+  color: var(--brand-600);
+}
+
+.planning-metric-text {
+  font-size: clamp(18px, 2vw, 24px);
+}
+
+.planning-progress-note {
+  margin-top: 10px;
+}
+
+.planning-duration {
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.planning-meta-grid {
+  margin-top: 4px;
+}
+
+.planning-table-scroll {
+  max-height: 440px;
+  overflow: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.planning-table-wrap .table-wrap,
+.planning-table-wrap {
+  border: 0;
+}
+
+.planning-table {
+  min-width: 640px;
+}
+
+.planning-year-cell {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.planning-table tbody tr:hover td {
+  background: var(--surface-hover);
+}
+
+.planning-assumptions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.planning-assumption-panel {
+  min-width: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.planning-assumption-panel--limitations {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
+.planning-assumption-panel h4 {
+  margin: 0 0 10px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.planning-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.planning-list li + li {
+  margin-top: 6px;
+}
+
+@media (max-width: 1100px) {
+  .planning-assumptions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planning-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .planning-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .planning-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planning-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .planning-tab-button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

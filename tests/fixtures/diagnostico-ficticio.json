@@ -1,0 +1,46 @@
+{
+  "name": "Diagnóstico Fictício",
+  "members": [
+    { "id": "ana-diag-ficticia", "name": "Ana Fictícia" }
+  ],
+  "categories": [
+    { "id": "cat-salario-diag-ficticio", "kind": "income", "name": "Salário fictício" },
+    { "id": "cat-moradia-diag-ficticio", "kind": "expense", "name": "Moradia fictícia" },
+    { "id": "cat-mercado-diag-ficticio", "kind": "expense", "name": "Mercado fictício" }
+  ],
+  "accounts": [
+    { "id": "conta-diag-ficticia", "name": "Conta do dia a dia fictícia", "initialBalance": 100000, "currency": "BRL", "memberId": "ana-diag-ficticia", "visibility": "joint" },
+    { "id": "conta-poupanca-diag-ficticia", "name": "Conta reserva fictícia", "initialBalance": 0, "currency": "BRL", "memberId": "ana-diag-ficticia", "visibility": "joint" },
+    { "id": "conta-cartao-diag-ficticio", "name": "Cartão fictício", "initialBalance": 0, "currency": "BRL", "type": "credit", "memberId": "ana-diag-ficticia", "visibility": "joint" }
+  ],
+  "cards": [
+    { "id": "cartao-diag-ficticio", "accountId": "conta-cartao-diag-ficticio", "name": "Cartão fictício", "closingDay": 15, "dueDay": 25, "limit": 300000 }
+  ],
+  "transactions": [
+    { "id": "tx-diag-salario-2024-01", "date": "2024-01-05", "accountId": "conta-diag-ficticia", "kind": "income", "amount": 400000, "categoryId": "cat-salario-diag-ficticio", "description": "Salário fictício" },
+    { "id": "tx-diag-salario-2024-02", "date": "2024-02-05", "accountId": "conta-diag-ficticia", "kind": "income", "amount": 400000, "categoryId": "cat-salario-diag-ficticio", "description": "Salário fictício" },
+    { "id": "tx-diag-salario-2024-03", "date": "2024-03-05", "accountId": "conta-diag-ficticia", "kind": "income", "amount": 420000, "categoryId": "cat-salario-diag-ficticio", "description": "Salário fictício" },
+    { "id": "tx-diag-moradia-2024-01", "date": "2024-01-08", "accountId": "conta-diag-ficticia", "kind": "expense", "amount": 120000, "categoryId": "cat-moradia-diag-ficticio", "description": "Moradia fictícia" },
+    { "id": "tx-diag-moradia-2024-02", "date": "2024-02-08", "accountId": "conta-diag-ficticia", "kind": "expense", "amount": 120000, "categoryId": "cat-moradia-diag-ficticio", "description": "Moradia fictícia" },
+    { "id": "tx-diag-moradia-2024-03", "date": "2024-03-08", "accountId": "conta-diag-ficticia", "kind": "expense", "amount": 125000, "categoryId": "cat-moradia-diag-ficticio", "description": "Moradia fictícia" },
+    { "id": "tx-diag-mercado-2024-01", "date": "2024-01-12", "accountId": "conta-cartao-diag-ficticio", "kind": "expense", "amount": 20000, "categoryId": "cat-mercado-diag-ficticio", "cardId": "cartao-diag-ficticio", "description": "Mercado fictício no cartão" },
+    { "id": "tx-diag-mercado-2024-02", "date": "2024-02-12", "accountId": "conta-cartao-diag-ficticio", "kind": "expense", "amount": 25000, "categoryId": "cat-mercado-diag-ficticio", "cardId": "cartao-diag-ficticio", "description": "Mercado fictício no cartão" },
+    { "id": "tx-diag-mercado-2024-03", "date": "2024-03-12", "accountId": "conta-cartao-diag-ficticio", "kind": "expense", "amount": 18000, "categoryId": "cat-mercado-diag-ficticio", "cardId": "cartao-diag-ficticio", "description": "Mercado fictício no cartão" },
+    { "id": "tx-diag-poupanca-2024-01", "date": "2024-01-20", "accountId": "conta-diag-ficticia", "destinationAccountId": "conta-poupanca-diag-ficticia", "kind": "transfer", "amount": 50000, "description": "Aporte fictício para a reserva" },
+    { "id": "tx-diag-poupanca-2024-02", "date": "2024-02-20", "accountId": "conta-diag-ficticia", "destinationAccountId": "conta-poupanca-diag-ficticia", "kind": "transfer", "amount": 50000, "description": "Aporte fictício para a reserva" },
+    { "id": "tx-diag-poupanca-2024-03", "date": "2024-03-20", "accountId": "conta-diag-ficticia", "destinationAccountId": "conta-poupanca-diag-ficticia", "kind": "transfer", "amount": 50000, "description": "Aporte fictício para a reserva" }
+  ],
+  "recurrences": [
+    { "id": "rec-diag-moradia-ficticia", "date": "2024-04-08", "anchorDay": 8, "frequency": "monthly", "accountId": "conta-diag-ficticia", "kind": "expense", "amount": 125000, "categoryId": "cat-moradia-diag-ficticio", "description": "Moradia fictícia recorrente", "memberId": "ana-diag-ficticia", "visibility": "joint" }
+  ],
+  "investments": [
+    { "id": "inv-diag-liquidez-ficticio", "name": "Tesouro liquidez fictícia", "symbol": "TESOUROLIQFIC", "assetClass": "Renda fixa", "custodian": "Corretora fictícia", "currency": "BRL", "amount": 150000, "date": "2024-01-01", "accountId": "conta-poupanca-diag-ficticia", "memberId": "ana-diag-ficticia", "visibility": "joint" }
+  ],
+  "assets": [
+    { "id": "divida-diag-ficticia", "kind": "liability", "name": "Empréstimo fictício", "amount": 500000, "currency": "BRL", "date": "2024-01-01", "dueDate": "2027-06-15", "memberId": "ana-diag-ficticia", "visibility": "joint" }
+  ],
+  "goals": [
+    { "id": "goal-diag-reserva-ficticia", "name": "Reserva de emergência fictícia", "target": 1800000, "current": 0, "accountId": "conta-poupanca-diag-ficticia", "memberId": "ana-diag-ficticia", "visibility": "joint", "goalKind": "emergency", "deadline": "2025-12-31" },
+    { "id": "goal-diag-imovel-ficticio", "name": "Imóvel fictício", "target": 10000000, "current": 0, "accountId": "conta-poupanca-diag-ficticia", "memberId": "ana-diag-ficticia", "visibility": "joint", "goalKind": "home", "deadline": "2029-12-31" }
+  ]
+}

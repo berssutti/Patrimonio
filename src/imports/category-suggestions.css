@@ -1,0 +1,122 @@
+.cat-suggest {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.cat-suggest-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.cat-suggest-head h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cat-suggest-head h2 svg {
+  color: var(--brand-600);
+}
+
+.cat-suggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-suggest-actions .button {
+  white-space: nowrap;
+}
+
+.cat-suggest-empty {
+  margin: 0;
+}
+
+.cat-suggest-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.cat-suggest-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.cat-suggest-table th,
+.cat-suggest-table td {
+  padding: 9px 10px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cat-suggest-table th {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: var(--surface-2);
+}
+
+.cat-suggest-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.cat-suggest-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cat-suggest-date {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.cat-suggest-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cat-suggest-table .button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+}
+
+.cat-suggest-foot {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.cat-suggest-preview {
+  max-height: 300px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 760px) {
+  .cat-suggest-actions,
+  .cat-suggest-actions .button {
+    width: 100%;
+  }
+}

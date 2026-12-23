@@ -1,0 +1,40 @@
+{
+  "name": "Investimentos Fictícios",
+  "members": [
+    { "id": "ana-inv-ficticia", "name": "Ana Fictícia" }
+  ],
+  "accounts": [
+    { "id": "conta-caixa-inv-ficticia", "name": "Caixa fictício", "initialBalance": 600000, "currency": "BRL", "memberId": "ana-inv-ficticia", "visibility": "joint" },
+    { "id": "conta-corretora-inv-ficticia", "name": "Corretora fictícia", "initialBalance": 0, "currency": "BRL", "memberId": "ana-inv-ficticia", "visibility": "joint" }
+  ],
+  "investments": [
+    { "id": "inv-tesouro-ficticio", "name": "Tesouro Selic fictício", "symbol": "TESOUROFIC", "assetClass": "Renda fixa pública", "issuer": "Tesouro fictício", "custodian": "Tesouro fictício", "currency": "BRL", "amount": 100000, "date": "2024-01-01", "accountId": "conta-corretora-inv-ficticia", "memberId": "ana-inv-ficticia", "visibility": "joint", "liquidity": "diária", "maturity": "2027-01-15", "geography": "Brasil", "taxRegime": "taxable", "taxRateBps": 1500, "taxationNotes": "Alíquota fictícia de referência para o exemplo" },
+    { "id": "inv-etf-ficticio", "name": "ETF exterior fictício", "symbol": "ETFEXFIC", "assetClass": "ETFs internacionais", "issuer": "Emissor exterior fictício", "custodian": "Corretora fictícia", "currency": "USD", "quantity": "10", "price": "20", "averageCost": "18", "amount": 20000, "date": "2024-01-01", "accountId": "conta-corretora-inv-ficticia", "memberId": "ana-inv-ficticia", "visibility": "joint", "liquidity": "diária", "geography": "Estados Unidos" },
+    { "id": "inv-fii-ficticio", "name": "FII fictício", "symbol": "FIIFIC", "assetClass": "FIIs", "issuer": "Gestora fictícia", "custodian": "Corretora fictícia", "currency": "BRL", "amount": 40000, "date": "2024-01-01", "accountId": "conta-corretora-inv-ficticia", "memberId": "ana-inv-ficticia", "visibility": "joint", "liquidity": "vencimento", "maturity": "2030-06-15", "geography": "Brasil", "taxRegime": "exempt" }
+  ],
+  "investmentValuations": [
+    { "id": "val-tesouro-ficticio-1", "investmentId": "inv-tesouro-ficticio", "date": "2024-01-01", "amount": 100000 },
+    { "id": "val-tesouro-ficticio-2", "investmentId": "inv-tesouro-ficticio", "date": "2024-03-01", "amount": 110000, "source": "manual", "updatedAt": "2024-03-01T12:00:00Z" },
+    { "id": "val-etf-ficticio-1", "investmentId": "inv-etf-ficticio", "date": "2024-01-01", "amount": 20000, "quantity": "10", "price": "20", "averageCost": "18" },
+    { "id": "val-fii-ficticio-1", "investmentId": "inv-fii-ficticio", "date": "2024-01-01", "amount": 40000 }
+  ],
+  "prices": [
+    { "id": "preco-etf-ficticio-1", "symbol": "ETFEXFIC", "date": "2024-02-01", "price": "22" }
+  ],
+  "rates": [
+    { "id": "cambio-usd-ficticio-1", "currency": "USD", "date": "2024-01-01", "rate": "5" },
+    { "id": "cambio-usd-ficticio-2", "currency": "USD", "date": "2024-03-01", "rate": "5.10" }
+  ],
+  "indexSeries": [
+    { "id": "indice-cdi-ficticio-1", "name": "CDI", "kind": "cdi", "date": "2024-01-01", "value": "100", "source": "manual" },
+    { "id": "indice-cdi-ficticio-2", "name": "CDI", "kind": "cdi", "date": "2024-03-01", "value": "102", "source": "manual" },
+    { "id": "indice-ipca-ficticio-1", "name": "IPCA", "kind": "ipca", "date": "2024-01-01", "value": "100", "source": "manual" },
+    { "id": "indice-ipca-ficticio-2", "name": "IPCA", "kind": "ipca", "date": "2024-03-01", "value": "101", "source": "manual" }
+  ],
+  "fundCompositions": [
+    { "id": "comp-etf-ficticio-1", "symbol": "ETFEXFIC", "asOf": "2024-02-01", "source": "manual", "holdings": [
+      { "ticker": "ACMEFIC", "name": "Empresa fictícia A", "weightBps": 6000, "country": "Estados Unidos", "currency": "USD", "sector": "Tecnologia fictícia" },
+      { "ticker": "GLOBFIC", "name": "Empresa fictícia G", "weightBps": 4000, "country": "Canadá", "currency": "CAD", "sector": "Energia fictícia" }
+    ], "createdAt": "2024-02-02T12:00:00Z", "updatedAt": "2024-02-02T12:00:00Z" }
+  ]
+}

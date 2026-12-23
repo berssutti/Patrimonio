@@ -1,0 +1,66 @@
+{
+  "name": "Família Fictícia",
+  "members": [
+    { "id": "ana-ficticia", "name": "Ana Fictícia", "relationship": "cônjuge", "birthDate": "1990-04-02", "isDependent": false, "guardianIds": [] },
+    { "id": "bruno-ficticio", "name": "Bruno Fictício", "relationship": "cônjuge", "birthDate": "1988-09-10", "isDependent": false, "guardianIds": [] }
+  ],
+  "users": [
+    { "id": "u-ana-ficticia", "name": "Ana Fictícia", "role": "owner", "memberId": "ana-ficticia", "active": true },
+    { "id": "u-bruno-ficticio", "name": "Bruno Fictício", "role": "adult", "memberId": "bruno-ficticio", "active": true }
+  ],
+  "categories": [
+    { "id": "cat-salario-ficticio", "kind": "income", "name": "Salário fictício" },
+    { "id": "cat-moradia-ficticio", "kind": "expense", "name": "Moradia fictícia" },
+    { "id": "cat-mercado-ficticio", "kind": "expense", "name": "Mercado fictício" }
+  ],
+  "accounts": [
+    { "id": "conta-principal-ficticia", "name": "Conta principal fictícia", "initialBalance": 100000, "currency": "BRL", "memberId": "ana-ficticia", "visibility": "joint" },
+    { "id": "conta-bruno-ficticia", "name": "Conta do Bruno fictícia", "initialBalance": 50000, "currency": "BRL", "memberId": "bruno-ficticio", "visibility": "private" },
+    { "id": "conta-cartao-ficticio", "name": "Cartão fictício", "initialBalance": 0, "currency": "BRL", "type": "credit", "memberId": "ana-ficticia", "visibility": "joint" }
+  ],
+  "cards": [
+    { "id": "cartao-ficticio", "accountId": "conta-cartao-ficticio", "name": "Cartão fictício", "closingDay": 15, "dueDay": 25, "limit": 200000 }
+  ],
+  "transactions": [
+    { "id": "tx-salario-ana-ficticia", "date": "2024-01-05", "accountId": "conta-principal-ficticia", "kind": "income", "amount": 300000, "categoryId": "cat-salario-ficticio", "description": "Salário fictício da Ana" },
+    { "id": "tx-salario-bruno-ficticio", "date": "2024-01-05", "accountId": "conta-bruno-ficticia", "kind": "income", "amount": 250000, "categoryId": "cat-salario-ficticio", "description": "Salário fictício do Bruno" },
+    { "id": "tx-moradia-ficticia", "date": "2024-01-10", "accountId": "conta-principal-ficticia", "kind": "expense", "amount": 120000, "categoryId": "cat-moradia-ficticio", "description": "Moradia fictícia" },
+    { "id": "tx-mercado-ficticia", "date": "2024-01-12", "accountId": "conta-cartao-ficticio", "kind": "expense", "amount": 15000, "categoryId": "cat-mercado-ficticio", "cardId": "cartao-ficticio", "description": "Mercado fictício no cartão" },
+    { "id": "tx-transferencia-ficticia", "date": "2024-01-15", "accountId": "conta-principal-ficticia", "destinationAccountId": "conta-bruno-ficticia", "kind": "transfer", "amount": 50000, "description": "Transferência fictícia entre contas" }
+  ],
+  "investments": [
+    { "id": "inv-tesouro-ficticio", "name": "Tesouro fictício", "symbol": "TESOUROFIC", "assetClass": "Renda fixa", "custodian": "Corretora fictícia", "currency": "BRL", "amount": 200000, "date": "2024-01-01", "accountId": "conta-principal-ficticia", "memberId": "ana-ficticia", "visibility": "joint" }
+  ],
+  "investmentValuations": [
+    { "id": "val-tesouro-ficticio-1", "investmentId": "inv-tesouro-ficticio", "date": "2024-01-01", "amount": 200000 }
+  ],
+  "assets": [
+    { "id": "bem-imovel-ficticio", "kind": "asset", "name": "Imóvel fictício", "amount": 30000000, "currency": "BRL", "date": "2024-01-01", "memberId": "ana-ficticia", "visibility": "joint" },
+    { "id": "divida-imovel-ficticia", "kind": "liability", "name": "Financiamento fictício", "amount": 10000000, "currency": "BRL", "date": "2024-01-01", "assetId": "bem-imovel-ficticio", "memberId": "ana-ficticia", "visibility": "joint" }
+  ],
+  "goals": [
+    { "id": "goal-reserva-ficticia", "name": "Reserva fictícia", "target": 600000, "current": 30000, "accountId": "conta-principal-ficticia", "memberId": "ana-ficticia", "visibility": "joint", "deadline": "2026-12-31" },
+    { "id": "goal-imovel-ficticio", "name": "Imóvel fictício", "target": 5000000, "current": 0, "accountId": "conta-principal-ficticia", "memberId": "ana-ficticia", "visibility": "aggregate", "deadline": "2028-12-31" }
+  ],
+  "goalContributions": [
+    { "id": "aporte-ana-ficticio", "goalId": "goal-reserva-ficticia", "memberId": "ana-ficticia", "amount": 20000, "date": "2024-01-20", "note": "Aporte fictício" },
+    { "id": "aporte-bruno-ficticio", "goalId": "goal-reserva-ficticia", "memberId": "bruno-ficticio", "amount": 10000, "date": "2024-02-01", "note": "Aporte fictício" }
+  ],
+  "employmentProfiles": [
+    { "id": "vinculo-ana-ficticio", "memberId": "ana-ficticia", "employer": "Empresa fictícia", "role": "Analista fictícia", "monthlySalary": 300000, "weeklyHoursX10": 400, "benefitsMonthly": 30000, "pensionMatchBps": 500, "expectedAnnualRaiseBps": 300, "visibility": "joint", "createdBy": "u-ana-ficticia", "createdAt": "2024-01-01T00:00:00Z", "updatedAt": "2024-01-01T00:00:00Z" },
+    { "id": "vinculo-bruno-ficticio", "memberId": "bruno-ficticio", "employer": "Empresa fictícia", "role": "Técnico fictício", "monthlySalary": 250000, "weeklyHoursX10": 440, "benefitsMonthly": 0, "pensionMatchBps": 0, "expectedAnnualRaiseBps": 0, "visibility": "private", "createdBy": "u-bruno-ficticio", "createdAt": "2024-01-01T00:00:00Z", "updatedAt": "2024-01-01T00:00:00Z" }
+  ],
+  "scenarios": [
+    { "id": "cenario-divida-ficticio", "name": "Amortização fictícia acelerada", "type": "debt", "parameters": { "principal": 1200000, "annualRateBps": 1200, "months": 24, "system": "price", "extraMonthly": 50000 }, "summary": { "totalInterest": 90000, "monthsSaved": 4, "interestSaved": 30000 }, "memberId": "ana-ficticia", "visibility": "joint", "createdBy": "u-ana-ficticia", "createdAt": "2024-01-01T00:00:00Z", "updatedAt": "2024-01-01T00:00:00Z" },
+    { "id": "cenario-aposentadoria-ficticio", "name": "Aposentadoria fictícia do Bruno", "type": "retirement_mc", "parameters": { "currentAge": 35, "retirementAge": 65, "lifeExpectancy": 92, "simulations": 1000, "seed": 7 }, "summary": { "lastsBps": 7500, "p50": 4200000 }, "memberId": "bruno-ficticio", "visibility": "private", "createdBy": "u-bruno-ficticio", "createdAt": "2024-01-01T00:00:00Z", "updatedAt": "2024-01-01T00:00:00Z" }
+  ],
+  "budgets": [
+    { "id": "orcamento-mercado-ficticio", "month": "2024-01", "categoryId": "cat-mercado-ficticio", "amount": 50000, "kind": "expense", "currency": "BRL", "memberId": "ana-ficticia", "visibility": "joint" }
+  ],
+  "successionPlans": [
+    { "id": "plano-sucessorio-ficticio", "name": "Plano fictício da família", "notes": "Organização fictícia, sem efeito jurídico.", "memberId": "ana-ficticia", "visibility": "joint", "createdBy": "u-ana-ficticia", "createdAt": "2024-01-01T00:00:00Z", "updatedAt": "2024-01-01T00:00:00Z", "distributions": [{ "assetKind": "asset", "assetId": "bem-imovel-ficticio", "beneficiaryMemberId": "bruno-ficticio", "percentBps": 5000 }, { "assetKind": "investment", "assetId": "inv-tesouro-ficticio", "beneficiaryMemberId": "bruno-ficticio", "percentBps": 10000 }], "insurances": [{ "name": "Seguro de vida fictício", "kind": "life", "provider": "Seguradora fictícia", "beneficiaryMemberId": "bruno-ficticio", "percentBps": 10000, "coverageCents": 5000000, "monthlyPremiumCents": 5000 }] }
+  ],
+  "educationPlans": [
+    { "id": "plano-educacao-ficticio", "memberId": "bruno-ficticio", "institution": "Escola fictícia", "startDate": "2030-01-01", "endDate": "2030-12-31", "monthlyCostCents": 100000, "annualAdjustmentBps": 1000, "expectedAnnualReturnBps": 0, "goalId": "goal-reserva-ficticia", "visibility": "joint", "createdBy": "u-ana-ficticia", "createdAt": "2024-01-01T00:00:00Z", "updatedAt": "2024-01-01T00:00:00Z" }
+  ]
+}

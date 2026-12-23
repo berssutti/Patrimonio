@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Patrimonio",
+  "version": "0.12.1",
+  "identifier": "br.app.patrimonio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Patrimônio",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 900,
+        "minHeight": 620,
+        "onNewWindow": {
+          "action": "allowDefault",
+          "urls": [
+            "https://pluggy.ai/**",
+            "https://*.pluggy.ai/**"
+          ]
+        }
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' https://cdn.pluggy.ai; connect-src ipc: http://ipc.localhost https://*.pluggy.ai wss://*.pluggy.ai; img-src 'self' data: blob: https://*.pluggy.ai; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://*.pluggy.ai https://cdn.pluggy.ai; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "RWTKgtFyo82DxcaKp4vSyo5d/lRizbTtOHe+iKjG/FMBa0INJ5rfeLF4",
+      "endpoints": []
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "deb"
+    ],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
+    "shortDescription": "Gestão financeira familiar offline",
+    "longDescription": "Controle local de contas, extratos, investimentos e objetivos familiares.",
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "libssl3"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+/* Simuladores específicos (Fase 5B) — tokens de style.css, sem hex fixos */
+
+.simulator-extended {
+  margin-top: 16px;
+}
+
+.simulator-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.simulator-toggle input {
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  flex-shrink: 0;
+}
+
+.simulator-details {
+  margin-top: 16px;
+}
+
+.simulator-details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text-2);
+  padding: 6px 0;
+}
+
+.simulator-save-actions {
+  margin-top: 14px;
+}
+
+.simulator-summary-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.simulator-loaded {
+  animation: pageIn var(--motion-enter) var(--ease-out) both;
+}

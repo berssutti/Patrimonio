@@ -1,0 +1,44 @@
+[package]
+name = "patrimonio"
+version = "0.12.1"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", optional = true , features = [] }
+rfd = { version = "0.15", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+chrono = "0.4"
+rusqlite = { version = "0.37", features = ["bundled-sqlcipher"] }
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+zeroize = "1"
+hex = "0.4"
+tempfile = "3"
+fs2 = "0.4"
+reqwest = { version = "0.13", features = ["json", "blocking"] }
+calamine = { version = "0.40", features = ["dates"] }
+# Cofre do SO para chaves de API da IA (Fase 6.3): v1 usa o Secret Service
+# (zbus) no Linux; testes usam MemoryKeyStore/UnavailableKeyStore simulados.
+keyring = { version = "4", features = ["v1"] }
+# Atualizações assinadas (Fase 8C, item 8.5): verificação minisign (Ed25519
+# via ring), base64 das chaves/assinaturas e BLAKE2b-512 do formato legado.
+ring = "0.17"
+base64 = "0.23"
+blake2 = "0.10"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:tauri", "dep:rfd"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 1
+strip = true
