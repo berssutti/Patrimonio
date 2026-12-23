@@ -38,7 +38,7 @@ Execute a partir da raiz:
 npm test
 npm run build
 cargo test --locked --manifest-path src-tauri/Cargo.toml
-python3 -m py_compile scripts/sign-release.py
+python3 scripts/check-version.py
 ```
 
 - **Vitest** testa componentes e fluxos com IPC simulado. Para um teste específico: `npm test -- tests/spaces.test.tsx`.
@@ -98,14 +98,32 @@ O resultado inclui `src-tauri/target/release/patrimonio` e o instalador em `src-
 
 Para testar instalação limpa, migração e reabertura em Docker, coloque também `Patrimonio_0.6.0_amd64.deb` de uma fonte confiável na mesma pasta. Execute `bash tests/linux/homologar.sh`. O script usa o candidato da versão de `package.json` e uma imagem Ubuntu descartável. A construção da imagem requer rede; o teste dos pacotes roda sem rede.
 
+## CI/CD no GitHub Actions
+
+Em pushes de branches e pull requests, [Verificar Patrimônio](.github/workflows/check.yml)
+executa em paralelo os testes do gateway (`gateway`) e a validação do desktop
+(`linux`). O desktop confere as versões, executa Vitest e Cargo, testa a assinatura
+com uma chave descartável e compila o aplicativo com Tauri (inclui TypeScript e Vite).
+O instalador fica em **Actions → execução → Artifacts → `patrimonio-linux`**.
+Para ensaiar o fluxo sem publicar, use **Actions → Release assinada (Linux) → Run workflow**.
+
+Antes da primeira publicação:
+
+1. Em **Settings → Environments**, crie `production`. Em **Deployment branches and tags**,
+   permita somente tags `v*`. Configure aprovação por um mantenedor se o plano permitir.
+2. Cadastre a [chave de assinatura](#uso-em-cirelease) como secret desse ambiente.
+   Se ela já existir nos secrets gerais do repositório, remova a cópia geral após a migração.
+3. Em **Settings → Rules → Rulesets**, proteja `main` exigindo `gateway` e `linux`.
+   Restrinja criação, alteração e exclusão das tags `v*` aos mantenedores.
+
 ## Publicar uma versão no GitHub
 
 1. Confira a licença de distribuição, habilite relatos privados de vulnerabilidades, proteja a branch principal e restrinja a criação de tags `v*` a mantenedores. Revise as permissões e os segredos do Actions.
 2. Alinhe a versão em `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` e `src-tauri/tauri.conf.json`. Atualize o [histórico](CHANGELOG.md) e os exemplos do README.
-3. Siga o [procedimento de assinatura](#assinatura-e-atualizações). Verifique a correspondência da chave pública embutida com a chave privada mantida fora do projeto. Configure `PATRIMONIO_UPDATER_PRIVATE_KEY_PEM` nos secrets do Actions.
-4. Aguarde a aprovação de [Verificar Patrimônio](.github/workflows/check.yml) no commit escolhido. A [release](.github/workflows/release.yml) é independente; criar uma tag inicia a publicação sem esperar o resultado do outro workflow.
+3. Confira a [configuração do ambiente](#cicd-no-github-actions) e a correspondência da chave pública embutida com a chave privada mantida fora do projeto.
+4. Escolha um commit aprovado de `main`. A [release](.github/workflows/release.yml) executa a CI completa para a tag e só publica se os dois jobs passarem.
 5. No commit aprovado, crie e envie a tag correspondente, por exemplo `git tag -a v0.12.1 -m "Patrimônio 0.12.1"` e `git push origin v0.12.1`. O workflow por tag falha sem a chave de assinatura.
-6. Confirme na release o `.deb`, a assinatura `.deb.minisig` e `latest.json`. Confira a assinatura com a chave pública de confiança. Se oferecer o atualizador, valide URLs diretas sem redirecionamento.
+6. Aprove o deploy em `production` se solicitado. Confirme na release o `.deb`, a assinatura `.deb.minisig` e `latest.json`. Confira a assinatura com a chave pública de confiança. Se oferecer o atualizador, valide URLs diretas sem redirecionamento. O workflow falha se a release já existir; preserve versões publicadas e use uma nova versão para correções.
 
 ## Solução de problemas
 
@@ -249,17 +267,19 @@ no aplicativo a chave pública correspondente à chave que assina.
 
 ### Uso em CI/release
 
-- Secret do GitHub Actions: `PATRIMONIO_UPDATER_PRIVATE_KEY_PEM` com o
-  conteúdo do PEM, configurado pelo operador do repositório
-  (`gh secret set PATRIMONIO_UPDATER_PRIVATE_KEY_PEM < updater-private.pem`).
-- `.github/workflows/release.yml` (tags `v*`): testa, compila o `.deb`,
-  grava o secret somente em `$RUNNER_TEMP` (permissão 0600, removido ao
-  fim do job), produz `<pacote>.deb.minisig`, confere a assinatura com a
-  chave pública derivada, gera o `latest.json` e publica os três arquivos
-  na release. Sem o secret, **releases disparadas por tag falham**.
-  Um disparo manual em uma branch pode gerar artefatos sem assinatura.
-- `.github/workflows/check.yml`: mesmo passo opcional em todo build;
-  PRs/forks e o build local funcionam sem chave nenhuma.
+Para cadastrar o PEM no ambiente `production`, use a interface do GitHub ou,
+com o GitHub CLI autenticado na raiz do projeto:
+
+```bash
+gh secret set PATRIMONIO_UPDATER_PRIVATE_KEY_PEM --env production \
+  < ~/.config/patrimonio/updater-keys/updater-private.pem
+```
+
+Somente o job `publicar` usa o ambiente e recebe permissão de escrita.
+Ele baixa o `.deb` da própria execução, grava a chave em `$RUNNER_TEMP`
+com permissão 0600 e remove o arquivo ao terminar a etapa de assinatura.
+A publicação exige que a assinatura seja válida para a chave pública de
+`tauri.conf.json`, salvo durante uma rotação planejada.
 
 Assinar manualmente (fora de CI) é equivalente:
 
@@ -275,8 +295,11 @@ python3 scripts/sign-release.py --verify Patrimonio_0.12.1_amd64.deb \
 2. Publique **uma** versão de transição ainda assinada com a chave
    antiga, já embutindo a **nova** chave pública no aplicativo
    (os usuários da chave antiga aceitam essa versão porque ela é
-   assinada pela chave que eles confiam).
-3. A partir da versão seguinte, assine somente com a nova chave.
+   assinada pela chave que eles confiam). Somente nessa publicação, defina
+   a variável `PATRIMONIO_PREVIOUS_PUBLIC_KEY` em `production` com a linha
+   Base64 da chave pública antiga para verificar a assinatura.
+3. Remova a variável de transição e substitua o secret pelo novo PEM antes
+   de publicar a versão seguinte.
 4. Se a chave antiga for comprometida, revogue-a publicando uma versão
    com a nova chave embutida **e** distribuída por canal confiável
    (site/release), pedindo a instalação manual por cima da anterior —

@@ -1,99 +1,64 @@
 name: Release assinada (Linux)
-# Tags `v*` compilam o `.deb`,
-# assinam com minisign e publicam o pacote, a assinatura destacada
-# (`.deb.minisig`) e o manifest `latest.json` do endpoint de atualização.
-# A chave privada NUNCA está no repositório: vem do secret
-# PATRIMONIO_UPDATER_PRIVATE_KEY_PEM (PEM PKCS#8), gravado apenas em
-# $RUNNER_TEMP com permissão 0600 durante o job e removido ao final.
-# Sem o secret, a publicação por tag falha. Execuções manuais em branches
-# podem gerar artefatos sem assinatura. Ver CONTRIBUTING.md.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+
 permissions:
-  contents: write
+  contents: read
+
 jobs:
-  linux-release:
+  verificar:
+    uses: ./.github/workflows/check.yml
+
+  publicar:
+    needs: verificar
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
-      - run: npm ci
-      - run: npm test
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
-      - run: npm run tauri -- build --ci --bundles deb
-      - name: Assinar o pacote .deb (minisign)
-        id: sign
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: patrimonio-linux
+          path: pacote
+      - name: Assinar pacote e gerar latest.json
         env:
           UPDATER_KEY: ${{ secrets.PATRIMONIO_UPDATER_PRIVATE_KEY_PEM }}
         run: |
-          deb_file=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
           if [ -z "$UPDATER_KEY" ]; then
-            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-              echo "::error::Secret PATRIMONIO_UPDATER_PRIVATE_KEY_PEM ausente: releases por tag exigem assinatura minisign (0.12.0, plano 1.0)."
-              exit 1
-            fi
-            echo "::warning::Secret PATRIMONIO_UPDATER_PRIVATE_KEY_PEM ausente; build manual sem assinatura. Releases por tag exigem o secret."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
+            echo "::error::Configure PATRIMONIO_UPDATER_PRIVATE_KEY_PEM no ambiente production."
+            exit 1
           fi
           umask 077
-          key_file="$RUNNER_TEMP/updater-private.pem"
-          printf '%s' "$UPDATER_KEY" > "$key_file"
-          chmod 600 "$key_file"
+          key_file=$(mktemp "$RUNNER_TEMP/updater.XXXXXXXX")
           trap 'rm -f "$key_file"' EXIT
-          python3 scripts/sign-release.py --private-key-pem "$key_file" "$deb_file"
-          python3 scripts/sign-release.py --private-key-pem "$key_file" --print-public-key > "$RUNNER_TEMP/updater.pub"
-          python3 scripts/sign-release.py --verify "$deb_file" --public-key-file "$RUNNER_TEMP/updater.pub"
-          echo "signed=true" >> "$GITHUB_OUTPUT"
-      - name: Gerar o manifest do endpoint (latest.json)
-        id: manifest
-        if: github.ref_type == 'tag' && steps.sign.outputs.signed == 'true'
-        env:
-          UPDATER_KEY: ${{ secrets.PATRIMONIO_UPDATER_PRIVATE_KEY_PEM }}
-        run: |
-          deb_file=$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)
-          version=$(node -p "require('./package.json').version")
-          umask 077
-          key_file="$RUNNER_TEMP/updater-private.pem"
           printf '%s' "$UPDATER_KEY" > "$key_file"
-          chmod 600 "$key_file"
-          trap 'rm -f "$key_file"' EXIT
+          unset UPDATER_KEY
+          version=${GITHUB_REF_NAME#v}
+          file="Patrimonio_${version}_amd64.deb"
           python3 scripts/sign-release.py --private-key-pem "$key_file" \
-            --emit-manifest "$RUNNER_TEMP/latest.json" \
-            --version "$version" \
-            --url "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$(basename "$deb_file")" \
-            "$deb_file"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: patrimonio-linux-assinado
-          path: |
-            src-tauri/target/release/bundle/deb/*.deb
-      - uses: actions/upload-artifact@v4
-        if: steps.sign.outputs.signed == 'true'
-        with:
-          name: patrimonio-linux-assinatura
-          path: |
-            src-tauri/target/release/bundle/deb/*.deb.minisig
-      - name: Publicar na release (tags)
-        if: github.ref_type == 'tag'
+            --emit-manifest pacote/latest.json --version "$version" \
+            --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$file" \
+            "pacote/$file"
+      - name: Verificar assinatura com a chave pública de confiança
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ROTATION_KEY: ${{ vars.PATRIMONIO_PREVIOUS_PUBLIC_KEY }}
         run: |
-          files=(src-tauri/target/release/bundle/deb/*.deb)
-          if [ "${{ steps.sign.outputs.signed }}" = "true" ]; then
-            files+=(src-tauri/target/release/bundle/deb/*.deb.minisig "$RUNNER_TEMP/latest.json")
-          fi
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            gh release upload "${{ github.ref_name }}" "${files[@]}" --clobber
-          else
-            gh release create "${{ github.ref_name }}" "${files[@]}" \
-              --title "Patrimônio ${{ github.ref_name }}" \
-              --notes "Pacote Linux amd64. A assinatura minisig (.deb.minisig), quando presente, é verificada pelo aplicativo antes de qualquer instalação."
-          fi
+          pubkey=$(jq -er '.plugins.updater.pubkey' src-tauri/tauri.conf.json)
+          python3 scripts/sign-release.py --verify "pacote/Patrimonio_${GITHUB_REF_NAME#v}_amd64.deb" \
+            --public-key "${ROTATION_KEY:-$pubkey}"
+      - name: Criar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deb="pacote/Patrimonio_${GITHUB_REF_NAME#v}_amd64.deb"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            "$deb" "$deb.minisig" pacote/latest.json \
+            --title "Patrimônio $GITHUB_REF_NAME" \
+            --notes "Pacote Linux amd64. Confira a assinatura minisign antes de instalar."
