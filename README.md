@@ -60,4 +60,7 @@ O Tauri inicia o Vite na porta 1420 e abre a janela do aplicativo. `npm run dev`
 
 ## Licença
 
-Distribuído sob a [licença MIT](LICENSE).
+Copyright (c) 2026 Bernardo Pissutti
+
+O Patrimônio é distribuído sob a [GNU Affero General Public License, versão 3](LICENSE)
+(`AGPL-3.0-only`), sem garantia de qualquer espécie, nos termos da licença.
