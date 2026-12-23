@@ -55,6 +55,7 @@ O Tauri inicia o Vite na porta 1420 e abre a janela do aplicativo. `npm run dev`
 | Proteção de dados | [Backup e recuperação](docs/BACKUP.md) · [Segurança e comunicação de falhas](SECURITY.md) |
 | Integrações | [Open Finance](docs/INTEGRACOES.md#open-finance) · [Gateway opcional](services/open-finance-gateway/README.md) · [Assistente de IA](docs/INTEGRACOES.md#assistente-de-ia) |
 | Desenvolvimento | [Arquitetura](docs/ARQUITETURA.md) · [Contribuições](CONTRIBUTING.md) · [Assinatura e atualizações](CONTRIBUTING.md#assinatura-e-atualizações) |
+| Distribuição | [CI/CD no GitHub Actions](CONTRIBUTING.md#cicd-no-github-actions) · [Publicar uma versão](CONTRIBUTING.md#publicar-uma-versão-no-github) |
 | Evolução | [Histórico de versões](CHANGELOG.md) |
 
 ## Licença
