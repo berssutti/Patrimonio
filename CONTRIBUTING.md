@@ -120,10 +120,13 @@ O processo de release tem dois workflows:
   cria a tag e uma GitHub Release em **rascunho**. **Não altere versões nem crie tags
   manualmente** no fluxo normal.
 - [Release assinada (Linux)](.github/workflows/release.yml) roda na tag `v*` (ou por
-  `workflow_dispatch` apontando para a tag, após o Release Please criá-la). Ele chama a
-  CI completa na tag, homologa o mesmo pacote em Docker, assina o `.deb`, gera
-  `latest.json` e `SHA256SUMS`, anexa os artefatos ao rascunho, confere o resultado e só
-  então publica a release. A publicação depende da aprovação do ambiente `production`.
+  `workflow_dispatch` apontando para a tag, após o Release Please criá-la). Ele exige que o
+  commit da tag pertença ao histórico da `main`, usa esse SHA nos checkouts seguintes, chama
+  a CI completa na tag, homologa o mesmo pacote em Docker, assina o `.deb`, gera
+  `latest.json` e `SHA256SUMS`, anexa os artefatos ao rascunho, baixa e confere os arquivos
+  publicados no rascunho e só então publica a release. As publicações são serializadas e uma
+  versão que não seja posterior às releases já publicadas é recusada. A publicação depende
+  da aprovação do ambiente `production`.
 
 O `.release-please-manifest.json` registra a versão inicial de referência (`0.12.1`) e o
 `bootstrap-sha` limita o histórico a partir da ativação da automação; o primeiro PR de
@@ -140,11 +143,12 @@ Antes da primeira publicação:
    Restrinja criação, alteração e exclusão das tags `v*` aos mantenedores, permitindo que
    o **GitHub Actions** crie tags (o Release Please precisa dessa permissão).
 4. Disponibilize o instalador histórico `Patrimonio_0.6.0_amd64.deb` para a homologação.
-   O workflow baixa o arquivo de `vars.PATRIMONIO_BASE_DEB_URL` (HTTPS) ou, se a variável
-   não existir, de `https://github.com/<repo>/releases/download/base-0.6.0/Patrimonio_0.6.0_amd64.deb`.
-   Crie essa release `base-0.6.0` com o arquivo ou defina a variável no repositório. O
-   SHA-256 esperado (`e4c3434c1cd83dbd3667b624621e578ef9c4669d644d518249b40e84497ac3dc`) é
-   conferido antes de executar o Docker.
+   O workflow baixa o asset da release `base-0.6.0` com o `GITHUB_TOKEN` autenticado
+   (funciona também em repositório privado). Se preferir outra fonte, defina a variável
+   `PATRIMONIO_BASE_DEB_URL` com uma URL HTTPS direta. Crie a release `base-0.6.0` com o
+   arquivo ou defina a variável no repositório. O SHA-256 esperado
+   (`e4c3434c1cd83dbd3667b624621e578ef9c4669d644d518249b40e84497ac3dc`) é conferido antes de
+   executar o Docker.
 5. Em **Settings → Actions → General**, habilite **Allow GitHub Actions to create and
    approve pull requests** para o Release Please abrir o PR de versão.
 
@@ -175,6 +179,17 @@ de workflows nesse PR, aprove os checks para que `gateway` e `linux` sejam execu
    `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z`. O workflow falha se a
    release já estiver publicada e nunca sobrescreve uma versão pública; para corrigir
    algo já publicado, publique uma nova versão.
+
+Para ensaiar o pipeline completo sem usar a chave de produção e sem publicar nada, dispare
+a partir da branch atual (a tag informada precisa coincidir com a versão do commit; o modo
+de ensaio não exige que o ref seja uma tag):
+
+```bash
+gh workflow run release.yml --ref main -f tag=v0.12.1 -f ensaio=true
+```
+
+O modo de ensaio executa CI e homologação, assina com uma chave descartável e deixa os
+artefatos no artifact `release-ensaio`; o ambiente `production` não é acionado.
 
 ## Solução de problemas
 
