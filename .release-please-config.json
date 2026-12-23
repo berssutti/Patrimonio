@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "node",
+  "bootstrap-sha": "53fa313e0768367e85722aa039d4f460fddbb7c5",
+  "bump-minor-pre-major": true,
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "draft": true,
+  "force-tag-creation": true,
+  "packages": {
+    ".": {
+      "package-name": "patrimonio",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "src-tauri/tauri.conf.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "toml",
+          "path": "src-tauri/Cargo.toml",
+          "jsonpath": "$.package.version"
+        },
+        {
+          "type": "toml",
+          "path": "src-tauri/Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value=='patrimonio')].version"
+        }
+      ]
+    }
+  },
+  "changelog-sections": [
+    {"type": "feat", "section": "Novidades"},
+    {"type": "fix", "section": "Correções"},
+    {"type": "perf", "section": "Desempenho"},
+    {"type": "revert", "section": "Reversões"},
+    {"type": "docs", "section": "Documentação", "hidden": true},
+    {"type": "style", "section": "Estilo", "hidden": true},
+    {"type": "chore", "section": "Manutenção", "hidden": true},
+    {"type": "refactor", "section": "Refatoração", "hidden": true},
+    {"type": "test", "section": "Testes", "hidden": true},
+    {"type": "build", "section": "Build", "hidden": true},
+    {"type": "ci", "section": "CI", "hidden": true}
+  ]
+}

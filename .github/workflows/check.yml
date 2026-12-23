@@ -4,6 +4,17 @@ on:
     branches: ["**"]
   pull_request:
   workflow_call:
+    inputs:
+      ref:
+        description: "Ref a verificar (tag ou branch); vazio usa o ref do evento"
+        required: false
+        type: string
+        default: ""
+      expected_tag:
+        description: "Tag vX.Y.Z que deve corresponder à versão dos manifestos"
+        required: false
+        type: string
+        default: ""
 permissions:
   contents: read
 jobs:
@@ -14,8 +25,11 @@ jobs:
       run:
         working-directory: services/open-finance-gateway
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: pip
@@ -26,10 +40,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
       - name: Conferir versões e tag
-        run: python3 scripts/check-version.py
-      - uses: actions/setup-node@v4
+        shell: bash
+        env:
+          EXPECTED_TAG: ${{ inputs.expected_tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "${EXPECTED_TAG:-}" ]; then
+            python3 scripts/check-version.py --tag "$EXPECTED_TAG"
+          else
+            python3 scripts/check-version.py
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -54,7 +80,7 @@ jobs:
           deb="src-tauri/target/release/bundle/deb/Patrimonio_${version}_amd64.deb"
           test "$(dpkg-deb -f "$deb" Version)" = "$version"
           test "$(dpkg-deb -f "$deb" Architecture)" = amd64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: patrimonio-linux
           path: src-tauri/target/release/bundle/deb/*.deb
