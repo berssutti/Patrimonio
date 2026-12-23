@@ -154,7 +154,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.preparar.outputs.tag }}
-          EVENTO: ${{ github.event_name }}
         run: |
           set -euo pipefail
           erro=$(mktemp "${RUNNER_TEMP:-/tmp}/gh-release.XXXXXXXX")
@@ -166,26 +165,15 @@ jobs:
               estado="$resultado"
               break
             fi
-            if grep -qi 'not found' "$erro"; then
-              estado="ausente"
-              break
-            fi
             if [ "$tentativa" -ge 3 ]; then
               cat "$erro" >&2
-              echo "::error::Falha recorrente ao consultar a release ${TAG}; publicação interrompida. Verifique permissões, autenticação e disponibilidade da API do GitHub."
+              echo "::error::Falha ao consultar a release ${TAG} após $tentativa tentativas; publicação interrompida. Este workflow nunca cria releases: o rascunho deve existir, criado pelo Release Please. Verifique permissões, autenticação e disponibilidade da API do GitHub."
               exit 1
             fi
             tentativa=$((tentativa + 1))
             sleep 5
           done
-          if [ "$estado" = "ausente" ]; then
-            if [ "$EVENTO" = "push" ]; then
-              gh release create "$TAG" --draft --verify-tag --title "Patrimônio $TAG" --generate-notes
-            else
-              echo "::error::O rascunho ${TAG} criado pelo Release Please não existe. Para recuperação manual, crie-o com 'gh release create ${TAG} --draft --verify-tag --title \"Patrimônio ${TAG}\" --generate-notes' e reexecute este workflow na tag."
-              exit 1
-            fi
-          elif [ "$estado" != "true" ]; then
+          if [ "$estado" != "true" ]; then
             echo "::error::A release ${TAG} já está publicada; versões publicadas não são sobrescritas."
             exit 1
           fi

@@ -125,10 +125,10 @@ O processo de release tem dois workflows:
   a CI completa na tag, homologa o mesmo pacote em Docker, assina o `.deb`, gera
   `latest.json` e `SHA256SUMS`, anexa os artefatos ao rascunho, baixa os arquivos do
   rascunho e os compara byte a byte com os gerados localmente antes de publicar. O
-  workflow exige o rascunho criado pelo Release Please: falhas de consulta à API
-  interrompem a publicação, e a ausência do rascunho em execuções manuais deve ser
-  recuperada criando o rascunho explicitamente (ver passo 6). Ao receber um push de tag
-  feito manualmente, o workflow cria o rascunho. As publicações são serializadas, a
+  workflow exige o rascunho criado pelo Release Please e nunca cria releases: qualquer
+  falha ao consultar a API interrompe a publicação. A ausência do rascunho em execuções
+  manuais deve ser recuperada criando-o explicitamente fora do workflow (ver passo 6).
+  As publicações são serializadas, a
   lista de versões publicadas é percorrida com paginação e uma versão que não seja
   posterior às releases já publicadas é recusada. A publicação depende da aprovação do
   ambiente `production`.
