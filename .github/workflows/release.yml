@@ -1,64 +1,368 @@
 name: Release assinada (Linux)
+
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag vX.Y.Z (em ensaio deve coincidir com a versão do ref)"
+        required: true
+        type: string
+      ensaio:
+        description: "Validar sem chave de produção e sem publicar"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
+  preparar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      versao: ${{ steps.tag.outputs.versao }}
+      ensaio: ${{ steps.tag.outputs.ensaio }}
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Validar tag da release
+        id: tag
+        shell: bash
+        env:
+          EVENTO: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          ENSAIO: ${{ inputs.ensaio }}
+        run: |
+          set -euo pipefail
+          ensaio=false
+          if [ "$EVENTO" = "workflow_dispatch" ]; then
+            tag="$INPUT_TAG"
+            if [ "${ENSAIO:-false}" = "true" ]; then
+              ensaio=true
+            else
+              if [ "$REF_TYPE" != "tag" ]; then
+                echo "::error::Dispare o workflow apontando para a tag (ex.: gh workflow run release.yml --ref v0.12.1 -f tag=v0.12.1) ou use ensaio=true."
+                exit 1
+              fi
+              if [ "$REF_NAME" != "$tag" ]; then
+                echo "::error::A ref $REF_NAME difere da tag informada $tag."
+                exit 1
+              fi
+            fi
+          else
+            tag="$REF_NAME"
+          fi
+          if ! [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Tag inválida: $tag (esperado vX.Y.Z)."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "versao=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "ensaio=$ensaio" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ steps.tag.outputs.ensaio == 'true' && github.sha || steps.tag.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Conferir origem do commit na main
+        id: commit
+        shell: bash
+        env:
+          ENSAIO: ${{ steps.tag.outputs.ensaio }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          if [ "$ENSAIO" != "true" ]; then
+            if ! git rev-parse --verify --quiet origin/main >/dev/null; then
+              echo "::error::Referência origin/main indisponível para validar a origem da tag."
+              exit 1
+            fi
+            if ! git merge-base --is-ancestor "$sha" origin/main; then
+              echo "::error::A tag não aponta para um commit contido na main aprovada."
+              exit 1
+            fi
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   verificar:
+    needs: preparar
     uses: ./.github/workflows/check.yml
+    with:
+      ref: ${{ needs.preparar.outputs.sha }}
+      expected_tag: ${{ needs.preparar.outputs.tag }}
+
+  homologar:
+    needs: [preparar, verificar]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.preparar.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: patrimonio-linux
+          path: artefatos/candidato
+      - name: Homologar instalação, migração e reabertura
+        env:
+          PATRIMONIO_CANDIDATO_DEB: ${{ github.workspace }}/artefatos/candidato/Patrimonio_${{ needs.preparar.outputs.versao }}_amd64.deb
+        run: bash tests/linux/homologar.sh
 
   publicar:
-    needs: verificar
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [preparar, verificar, homologar]
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.ensaio != true }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    environment: production
+    timeout-minutes: 20
+    concurrency:
+      group: release-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.preparar.outputs.tag }}
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          ref: ${{ needs.preparar.outputs.sha }}
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: patrimonio-linux
           path: pacote
+      - name: Conferir pacote recebido
+        env:
+          VERSAO: ${{ needs.preparar.outputs.versao }}
+        run: |
+          set -euo pipefail
+          deb="pacote/Patrimonio_${VERSAO}_amd64.deb"
+          test -f "$deb"
+          test "$(dpkg-deb -f "$deb" Version)" = "$VERSAO"
+          test "$(dpkg-deb -f "$deb" Architecture)" = "amd64"
+      - name: Conferir estado da release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+        run: |
+          set -euo pipefail
+          erro=$(mktemp "${RUNNER_TEMP:-/tmp}/gh-release.XXXXXXXX")
+          trap 'rm -f "$erro"' EXIT
+          estado=""
+          tentativa=1
+          while :; do
+            if resultado=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>"$erro"); then
+              estado="$resultado"
+              break
+            fi
+            if [ "$tentativa" -ge 3 ]; then
+              cat "$erro" >&2
+              echo "::error::Falha ao consultar a release ${TAG} após $tentativa tentativas; publicação interrompida. Este workflow nunca cria releases: o rascunho deve existir, criado pelo Release Please. Verifique permissões, autenticação e disponibilidade da API do GitHub."
+              exit 1
+            fi
+            tentativa=$((tentativa + 1))
+            sleep 5
+          done
+          if [ "$estado" != "true" ]; then
+            echo "::error::A release ${TAG} já está publicada; versões publicadas não são sobrescritas."
+            exit 1
+          fi
+      - name: Impedir regressão de versão
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+          REPOSITORIO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Paginação explícita: confere todas as releases publicadas, sem limite de página.
+          publicadas=$(gh api --paginate "repos/${REPOSITORIO}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name')
+          python3 -c '
+          import re, sys
+          alvo = tuple(map(int, re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", sys.argv[1]).groups()))
+          publicadas = [
+              tuple(map(int, m.groups()))
+              for m in (re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)", t) for t in sys.argv[2].split())
+              if m
+          ]
+          raise SystemExit(1 if publicadas and alvo <= max(publicadas) else 0)
+          ' "$TAG" "$publicadas" || {
+            echo "::error::A versão ${TAG} não é posterior às releases publicadas; publicação recusada para evitar regressão."
+            exit 1
+          }
       - name: Assinar pacote e gerar latest.json
         env:
           UPDATER_KEY: ${{ secrets.PATRIMONIO_UPDATER_PRIVATE_KEY_PEM }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+          VERSAO: ${{ needs.preparar.outputs.versao }}
         run: |
+          set -euo pipefail
           if [ -z "$UPDATER_KEY" ]; then
             echo "::error::Configure PATRIMONIO_UPDATER_PRIVATE_KEY_PEM no ambiente production."
             exit 1
           fi
           umask 077
           key_file=$(mktemp "$RUNNER_TEMP/updater.XXXXXXXX")
-          trap 'rm -f "$key_file"' EXIT
+          notes_file=$(mktemp "$RUNNER_TEMP/notes.XXXXXXXX")
+          trap 'rm -f "$key_file" "$notes_file"' EXIT
           printf '%s' "$UPDATER_KEY" > "$key_file"
           unset UPDATER_KEY
-          version=${GITHUB_REF_NAME#v}
-          file="Patrimonio_${version}_amd64.deb"
+          gh release view "$TAG" --json body --jq '.body // ""' > "$notes_file"
           python3 scripts/sign-release.py --private-key-pem "$key_file" \
-            --emit-manifest pacote/latest.json --version "$version" \
-            --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$file" \
-            "pacote/$file"
+            --emit-manifest pacote/latest.json --version "$VERSAO" \
+            --url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/Patrimonio_${VERSAO}_amd64.deb" \
+            --notes "$(cat "$notes_file")" \
+            "pacote/Patrimonio_${VERSAO}_amd64.deb"
       - name: Verificar assinatura com a chave pública de confiança
         env:
           ROTATION_KEY: ${{ vars.PATRIMONIO_PREVIOUS_PUBLIC_KEY }}
+          VERSAO: ${{ needs.preparar.outputs.versao }}
         run: |
+          set -euo pipefail
           pubkey=$(jq -er '.plugins.updater.pubkey' src-tauri/tauri.conf.json)
-          python3 scripts/sign-release.py --verify "pacote/Patrimonio_${GITHUB_REF_NAME#v}_amd64.deb" \
+          python3 scripts/sign-release.py --verify "pacote/Patrimonio_${VERSAO}_amd64.deb" \
             --public-key "${ROTATION_KEY:-$pubkey}"
-      - name: Criar GitHub Release
+      - name: Gerar somas de verificação
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.preparar.outputs.versao }}
         run: |
-          deb="pacote/Patrimonio_${GITHUB_REF_NAME#v}_amd64.deb"
-          gh release create "$GITHUB_REF_NAME" --verify-tag \
-            "$deb" "$deb.minisig" pacote/latest.json \
-            --title "Patrimônio $GITHUB_REF_NAME" \
-            --notes "Pacote Linux amd64. Confira a assinatura minisign antes de instalar."
+          set -euo pipefail
+          (
+            cd pacote
+            sha256sum "Patrimonio_${VERSAO}_amd64.deb" \
+              "Patrimonio_${VERSAO}_amd64.deb.minisig" latest.json > SHA256SUMS
+          )
+          cat pacote/SHA256SUMS
+      - name: Anexar artefatos ao rascunho
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+          VERSAO: ${{ needs.preparar.outputs.versao }}
+        run: |
+          set -euo pipefail
+          deb="Patrimonio_${VERSAO}_amd64.deb"
+          gh release upload "$TAG" \
+            "pacote/$deb" "pacote/$deb.minisig" pacote/latest.json pacote/SHA256SUMS \
+            --clobber
+      - name: Conferir artefatos anexados
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+          VERSAO: ${{ needs.preparar.outputs.versao }}
+        run: |
+          set -euo pipefail
+          anexos=$(gh release view "$TAG" --json assets --jq '.assets[].name' | sort)
+          printf '%s\n' "$anexos"
+          for nome in "Patrimonio_${VERSAO}_amd64.deb" \
+            "Patrimonio_${VERSAO}_amd64.deb.minisig" latest.json SHA256SUMS; do
+            grep -Fxq "$nome" <<<"$anexos" || {
+              echo "::error::Artefato ausente na release: $nome"
+              exit 1
+            }
+          done
+      - name: Baixar e conferir artefatos anexados
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+          VERSAO: ${{ needs.preparar.outputs.versao }}
+          REPOSITORIO: ${{ github.repository }}
+          ROTATION_KEY: ${{ vars.PATRIMONIO_PREVIOUS_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          verificado=$(mktemp -d "$RUNNER_TEMP/verificado.XXXXXXXX")
+          trap 'rm -rf "$verificado"' EXIT
+          gh release download "$TAG" --repo "$REPOSITORIO" --dir "$verificado" \
+            --pattern "Patrimonio_${VERSAO}_amd64.deb" \
+            --pattern "Patrimonio_${VERSAO}_amd64.deb.minisig" \
+            --pattern latest.json --pattern SHA256SUMS --clobber
+          for arquivo in "Patrimonio_${VERSAO}_amd64.deb" \
+            "Patrimonio_${VERSAO}_amd64.deb.minisig" latest.json SHA256SUMS; do
+            cmp "pacote/$arquivo" "$verificado/$arquivo" || {
+              echo "::error::O arquivo $arquivo baixado do rascunho difere do gerado localmente."
+              exit 1
+            }
+          done
+          (cd "$verificado" && sha256sum -c SHA256SUMS)
+          pubkey=$(jq -er '.plugins.updater.pubkey' src-tauri/tauri.conf.json)
+          python3 scripts/sign-release.py --verify "$verificado/Patrimonio_${VERSAO}_amd64.deb" \
+            --public-key "${ROTATION_KEY:-$pubkey}"
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.preparar.outputs.tag }}
+        run: |
+          set -euo pipefail
+          estado=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          test "$estado" = "true"
+          gh release edit "$TAG" --draft=false --latest --title "Patrimônio $TAG"
+
+  ensaio:
+    needs: [preparar, verificar, homologar]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ensaio == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.preparar.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: patrimonio-linux
+          path: pacote
+      - name: Conferir pacote recebido
+        env:
+          VERSAO: ${{ needs.preparar.outputs.versao }}
+        run: |
+          set -euo pipefail
+          deb="pacote/Patrimonio_${VERSAO}_amd64.deb"
+          test -f "$deb"
+          test "$(dpkg-deb -f "$deb" Version)" = "$VERSAO"
+          test "$(dpkg-deb -f "$deb" Architecture)" = "amd64"
+      - name: Assinar com chave descartável e gerar artefatos de ensaio
+        env:
+          VERSAO: ${{ needs.preparar.outputs.versao }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_file=$(mktemp "$RUNNER_TEMP/ensaio.XXXXXXXX")
+          pub_file=$(mktemp "$RUNNER_TEMP/ensaio-pub.XXXXXXXX")
+          trap 'rm -f "$key_file" "$pub_file"' EXIT
+          openssl genpkey -algorithm ED25519 -out "$key_file"
+          python3 scripts/sign-release.py --private-key-pem "$key_file" --print-public-key > "$pub_file"
+          python3 scripts/sign-release.py --private-key-pem "$key_file" \
+            --emit-manifest pacote/latest.json --version "$VERSAO" \
+            --url "https://example.invalid/Patrimonio_${VERSAO}_amd64.deb" \
+            --notes "Ensaio de release ${VERSAO} (sem publicação)." \
+            "pacote/Patrimonio_${VERSAO}_amd64.deb"
+          python3 scripts/sign-release.py --verify "pacote/Patrimonio_${VERSAO}_amd64.deb" \
+            --public-key-file "$pub_file"
+          (
+            cd pacote
+            sha256sum "Patrimonio_${VERSAO}_amd64.deb" \
+              "Patrimonio_${VERSAO}_amd64.deb.minisig" latest.json > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+          cat pacote/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-ensaio
+          path: pacote/*
+          if-no-files-found: error

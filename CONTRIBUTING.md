@@ -96,7 +96,7 @@ dpkg-deb -f "src-tauri/target/release/bundle/deb/Patrimonio_${version}_amd64.deb
 
 O resultado inclui `src-tauri/target/release/patrimonio` e o instalador em `src-tauri/target/release/bundle/deb/`. O build local não assina o pacote automaticamente.
 
-Para testar instalação limpa, migração e reabertura em Docker, coloque também `Patrimonio_0.6.0_amd64.deb` de uma fonte confiável na mesma pasta. Execute `bash tests/linux/homologar.sh`. O script usa o candidato da versão de `package.json` e uma imagem Ubuntu descartável. A construção da imagem requer rede; o teste dos pacotes roda sem rede.
+Para testar instalação limpa, migração e reabertura em Docker, execute `bash tests/linux/homologar.sh`. O script usa o candidato da versão de `package.json`, o instalador histórico versionado em `tests/linux/fixtures/Patrimonio_0.6.0_amd64.deb` (com `SHA256SUMS` conferido) e uma imagem Ubuntu descartável. A construção da imagem requer rede; o teste dos pacotes roda sem rede. Os caminhos podem ser trocados pelas variáveis `PATRIMONIO_CANDIDATO_DEB` e `PATRIMONIO_ANTERIOR_DEB`.
 
 ## CI/CD no GitHub Actions
 
@@ -105,25 +105,97 @@ executa em paralelo os testes do gateway (`gateway`) e a validação do desktop
 (`linux`). O desktop confere as versões, executa Vitest e Cargo, testa a assinatura
 com uma chave descartável e compila o aplicativo com Tauri (inclui TypeScript e Vite).
 O instalador fica em **Actions → execução → Artifacts → `patrimonio-linux`**.
-Para ensaiar o fluxo sem publicar, use **Actions → Release assinada (Linux) → Run workflow**.
+O workflow também é reutilizável (`workflow_call`) pelo pipeline de release, com a
+tag a validar.
+
+O processo de release tem dois workflows:
+
+- [Versão e release](.github/workflows/release-please.yml) roda em pushes de `main` e usa
+  o [Release Please](https://github.com/googleapis/release-please) para manter um PR de
+  versão. Com [Conventional Commits](https://www.conventionalcommits.org/pt-br/), o PR
+  atualiza a versão nos cinco manifestos (`package.json`, `package-lock.json`,
+  `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` e `src-tauri/tauri.conf.json`) e em
+  `.release-please-manifest.json`, o [histórico](CHANGELOG.md) e a tag `vX.Y.Z`. Ao fazer
+  merge desse PR, o Release Please
+  cria a tag e uma GitHub Release em **rascunho**. **Não altere versões nem crie tags
+  manualmente** no fluxo normal.
+- [Release assinada (Linux)](.github/workflows/release.yml) roda na tag `v*` (ou por
+  `workflow_dispatch` apontando para a tag, após o Release Please criá-la). Ele exige que o
+  commit da tag pertença ao histórico da `main`, usa esse SHA nos checkouts seguintes, chama
+  a CI completa na tag, homologa o mesmo pacote em Docker, assina o `.deb`, gera
+  `latest.json` e `SHA256SUMS`, anexa os artefatos ao rascunho, baixa os arquivos do
+  rascunho e os compara byte a byte com os gerados localmente antes de publicar. O
+  workflow exige o rascunho criado pelo Release Please e nunca cria releases: qualquer
+  falha ao consultar a API interrompe a publicação. A ausência do rascunho em execuções
+  manuais deve ser recuperada criando-o explicitamente fora do workflow (ver passo 6).
+  As publicações são serializadas, a
+  lista de versões publicadas é percorrida com paginação e uma versão que não seja
+  posterior às releases já publicadas é recusada. A publicação depende da aprovação do
+  ambiente `production`.
+
+O `.release-please-manifest.json` registra a versão inicial de referência (`0.12.1`) e o
+`bootstrap-sha` limita o histórico a partir da ativação da automação; o primeiro PR de
+versão será aberto quando houver um commit `fix:`, `feat:` ou de mudança incompatível
+posterior ao merge. Commits de documentação, CI e manutenção não geram release sozinhos.
 
 Antes da primeira publicação:
 
 1. Em **Settings → Environments**, crie `production`. Em **Deployment branches and tags**,
    permita somente tags `v*`. Configure aprovação por um mantenedor se o plano permitir.
-2. Cadastre a [chave de assinatura](#uso-em-cirelease) como secret desse ambiente.
+2. Cadastre a [chave de assinatura](#uso-em-cirelease) como secret `PATRIMONIO_UPDATER_PRIVATE_KEY_PEM` desse ambiente.
    Se ela já existir nos secrets gerais do repositório, remova a cópia geral após a migração.
 3. Em **Settings → Rules → Rulesets**, proteja `main` exigindo `gateway` e `linux`.
-   Restrinja criação, alteração e exclusão das tags `v*` aos mantenedores.
+   Restrinja criação, alteração e exclusão das tags `v*` aos mantenedores, permitindo que
+   o **GitHub Actions** crie tags (o Release Please precisa dessa permissão).
+4. O instalador histórico `Patrimonio_0.6.0_amd64.deb` é versionado em
+   `tests/linux/fixtures/`, com `SHA256SUMS` correspondente
+   (`e4c3434c1cd83dbd3667b624621e578ef9c4669d644d518249b40e84497ac3dc`). Nenhuma
+   release ou tag auxiliar é necessária para a homologação.
+5. Em **Settings → Actions → General**, habilite **Allow GitHub Actions to create and
+   approve pull requests** para o Release Please abrir o PR de versão.
+
+O PR de versão é criado pelo `GITHUB_TOKEN`; se o GitHub exibir o aviso de aprovação
+de workflows nesse PR, aprove os checks para que `gateway` e `linux` sejam executados.
 
 ## Publicar uma versão no GitHub
 
-1. Confira a licença de distribuição, habilite relatos privados de vulnerabilidades, proteja a branch principal e restrinja a criação de tags `v*` a mantenedores. Revise as permissões e os segredos do Actions.
-2. Alinhe a versão em `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` e `src-tauri/tauri.conf.json`. Atualize o [histórico](CHANGELOG.md) e os exemplos do README.
-3. Confira a [configuração do ambiente](#cicd-no-github-actions) e a correspondência da chave pública embutida com a chave privada mantida fora do projeto.
-4. Escolha um commit aprovado de `main`. A [release](.github/workflows/release.yml) executa a CI completa para a tag e só publica se os dois jobs passarem.
-5. No commit aprovado, crie e envie a tag correspondente, por exemplo `git tag -a v0.12.1 -m "Patrimônio 0.12.1"` e `git push origin v0.12.1`. O workflow por tag falha sem a chave de assinatura.
-6. Aprove o deploy em `production` se solicitado. Confirme na release o `.deb`, a assinatura `.deb.minisig` e `latest.json`. Confira a assinatura com a chave pública de confiança. Se oferecer o atualizador, valide URLs diretas sem redirecionamento. O workflow falha se a release já existir; preserve versões publicadas e use uma nova versão para correções.
+1. Use Conventional Commits nos commits que entram na `main`: `fix:` gera versão de
+   correção (patch), `feat:` gera versão menor (minor) e `feat!:`/`BREAKING CHANGE` gera
+   versão menor enquanto o projeto estiver em `0.x` (`bump-minor-pre-major`). `docs:`,
+   `chore:`, `ci:`, `test:`, `refactor:` e `build:` não geram release por si sós.
+2. Revise o PR de versão aberto pelo Release Please: confira o `CHANGELOG.md`, a nova
+   versão nos cinco manifestos e as observações de migração/compatibilidade. Faça o
+   merge do PR.
+3. O merge dispara o [Release Please](.github/workflows/release-please.yml), que cria a
+   tag `vX.Y.Z` e a release em rascunho, e em seguida dispara a
+   [release assinada](.github/workflows/release.yml) na tag. Acompanhe os jobs de CI,
+   homologação, assinatura e anexos.
+4. Aprove o job `publicar` em `production` se solicitado. A release só se torna pública
+   no último passo; se a aprovação não vier, ela permanece em rascunho.
+5. Confirme na release o `.deb`, o `.deb.minisig`, `latest.json` e `SHA256SUMS`. Confira
+   a assinatura com a chave pública de confiança. Se oferecer o atualizador, valide URLs
+   diretas sem redirecionamento.
+6. Em caso de falha transitória antes da publicação, reexecute os jobs falhos na mesma
+   execução da tag (o rascunho pode receber os anexos novamente). Para retomar um
+   rascunho manualmente, execute:
+   `gh workflow run release.yml --ref vX.Y.Z -f tag=vX.Y.Z`. Nesse fluxo o rascunho
+   precisa existir (ele é criado pelo Release Please no fluxo normal); se ele não
+   existir, crie-o explicitamente com
+   `gh release create vX.Y.Z --draft --verify-tag --title "Patrimônio vX.Y.Z" --generate-notes`
+   e reexecute o workflow. Falhas de consulta à API são interrompidas sem criar releases.
+   O workflow falha se a release já estiver publicada e nunca sobrescreve uma versão
+   pública; para corrigir algo já publicado, publique uma nova versão.
+
+Para ensaiar o pipeline completo sem usar a chave de produção e sem publicar nada, dispare
+a partir da branch atual (a tag informada precisa coincidir com a versão do commit; o modo
+de ensaio não exige que o ref seja uma tag):
+
+```bash
+gh workflow run release.yml --ref main -f tag=v0.12.1 -f ensaio=true
+```
+
+O modo de ensaio executa CI e homologação, assina com uma chave descartável e deixa os
+artefatos no artifact `release-ensaio`; o ambiente `production` não é acionado.
 
 ## Solução de problemas
 
